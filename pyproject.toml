@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "world-cup-data"
+version = "0.1.0"
+description = "Reproducible ETL + SQL analytics over FIFA World Cup data (Python + SQLite)."
+requires-python = ">=3.10"
+dependencies = [
+    "pandas>=2.0",
+    "matplotlib>=3.7",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.4",
+    "mypy>=1.8",
+]
+
+[project.scripts]
+worldcup = "worldcup.cli:main"
+
+[tool.setuptools]
+packages = ["worldcup"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Lets `pytest` import the package without an editable install (CI installs it
+# anyway; this keeps a bare local `pytest` working too).
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+# Notebook cells follow different conventions (terse imports, %magics).
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# matplotlib's backend must be selected before pyplot is imported, which forces
+# an import below module-level code.
+"worldcup/analyze.py" = ["E402"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true   # pandas/matplotlib ship without bundled stubs
+warn_unused_ignores = true

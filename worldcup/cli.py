@@ -1,0 +1,173 @@
+"""Command-line interface.
+
+    worldcup                      # default: build if needed, then full report
+    worldcup --rebuild            # re-download the dataset, rebuild, report
+    worldcup build [--rebuild]    # build/validate the database only
+    worldcup report               # write reports/report.md + charts, print tables
+    worldcup validate             # data-quality checks (read-only)
+    worldcup team NAME [--since YEAR] [--include-qualifiers]
+
+The `team` command demonstrates parameterized queries: every user-supplied value
+(team name, year, tournament set) is passed as a bound parameter, never
+string-formatted into the SQL.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sqlite3
+
+import pandas as pd
+
+from . import config
+from .analyze import run
+from .build_db import build, ensure_db
+from .fetch_data import fetch
+from .report import generate_report
+from .validate import main as validate_main
+
+log = logging.getLogger(__name__)
+
+FINALS_ONLY = ("FIFA World Cup",)
+WITH_QUALIFIERS = ("FIFA World Cup", "FIFA World Cup qualification")
+
+
+def team_queries(
+    conn: sqlite3.Connection,
+    name: str,
+    since: int = 0,
+    include_qualifiers: bool = False,
+) -> dict[str, pd.DataFrame]:
+    """Return the three DataFrames a team report is built from.
+
+    Pure data function: takes a connection (testable against any fixture) and
+    binds every user value as a SQL parameter. The IN-clause placeholders are
+    the only thing string-formatted into the SQL, and only ever as '?' marks.
+    """
+    tournaments = WITH_QUALIFIERS if include_qualifiers else FINALS_ONLY
+    placeholders = ",".join("?" for _ in tournaments)
+    since_date = f"{since:04d}-01-01"
+
+    appearances = f"""
+        WITH appearances AS (
+            SELECT match_date, home_team AS team, home_score AS gf, away_score AS ga
+            FROM matches WHERE tournament IN ({placeholders}) AND match_date >= ?
+            UNION ALL
+            SELECT match_date, away_team AS team, away_score AS gf, home_score AS ga
+            FROM matches WHERE tournament IN ({placeholders}) AND match_date >= ?
+        )
+    """
+    base_params = [*tournaments, since_date, *tournaments, since_date]
+
+    record_sql = appearances + """
+        SELECT COUNT(*) AS played,
+               SUM(gf > ga) AS wins,
+               SUM(gf = ga) AS draws,
+               SUM(gf < ga) AS losses,
+               SUM(gf) AS goals_for,
+               SUM(ga) AS goals_against
+        FROM appearances WHERE team = ?
+    """
+    by_year_sql = appearances + """
+        SELECT CAST(strftime('%Y', match_date) AS INTEGER) AS year,
+               COUNT(*) AS matches,
+               SUM(gf > ga) AS wins,
+               SUM(gf = ga) AS draws,
+               SUM(gf < ga) AS losses
+        FROM appearances WHERE team = ? GROUP BY year ORDER BY year
+    """
+    scorers_sql = f"""
+        SELECT g.scorer, COUNT(*) AS goals
+        FROM goals g
+        JOIN matches m ON m.match_date = g.match_date
+                      AND m.home_team = g.home_team
+                      AND m.away_team = g.away_team
+        WHERE m.tournament IN ({placeholders}) AND m.match_date >= ?
+              AND g.own_goal = 0 AND g.team = ? AND g.scorer IS NOT NULL
+        GROUP BY g.scorer ORDER BY goals DESC LIMIT 10
+    """
+    return {
+        "record": pd.read_sql_query(record_sql, conn, params=[*base_params, name]),
+        "by_year": pd.read_sql_query(by_year_sql, conn, params=[*base_params, name]),
+        "scorers": pd.read_sql_query(
+            scorers_sql, conn, params=[*tournaments, since_date, name]
+        ),
+    }
+
+
+def _team_report(name: str, since: int = 0, include_qualifiers: bool = False) -> None:
+    ensure_db()
+    pd.set_option("display.max_rows", None)
+    pd.set_option("display.width", None)
+
+    scope = "World Cup + qualifiers" if include_qualifiers else "World Cup finals"
+    since_note = f", since {since}" if since else ""
+    with sqlite3.connect(config.readonly_dsn(), uri=True) as conn:
+        out = team_queries(conn, name, since, include_qualifiers)
+
+    if not out["record"]["played"].iloc[0]:
+        print(f"\nNo {scope} matches found for {name!r}{since_note}.\n")
+        return
+
+    print(f"\n{name} — {scope}{since_note}")
+    print("=" * 72)
+    print("Overall record:")
+    print(out["record"].to_string(index=False))
+    print("\nBy year:")
+    print(out["by_year"].to_string(index=False))
+    print("\nTop scorers:")
+    print(
+        out["scorers"].to_string(index=False)
+        if not out["scorers"].empty
+        else "  (no goal data)"
+    )
+    print()
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="worldcup", description="World Cup analytics")
+    parser.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="re-download the dataset and rebuild the database",
+    )
+    sub = parser.add_subparsers(dest="command")
+    sub.add_parser("build", help="build/validate the database only")
+    sub.add_parser("report", help="write reports/report.md and print tables")
+    sub.add_parser("validate", help="run data-quality checks (read-only)")
+
+    team = sub.add_parser("team", help="per-team report")
+    team.add_argument("name", help="team name, e.g. Brazil")
+    team.add_argument("--since", type=int, default=0, help="only matches from this year on")
+    team.add_argument(
+        "--include-qualifiers",
+        action="store_true",
+        help="include World Cup qualification matches, not just the finals",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> None:
+    config.setup_logging()
+    args = build_parser().parse_args(argv)
+    command = args.command or "report"
+
+    if args.rebuild:
+        fetch(force=True)
+        build()
+
+    if command == "build":
+        if not args.rebuild:
+            build()
+    elif command == "report":
+        generate_report()
+        run()
+    elif command == "validate":
+        validate_main()
+    elif command == "team":
+        _team_report(args.name, since=args.since, include_qualifiers=args.include_qualifiers)
+
+
+if __name__ == "__main__":
+    main()
