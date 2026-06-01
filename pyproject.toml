@@ -10,6 +10,9 @@ requires-python = ">=3.10"
 dependencies = [
     "pandas>=2.0",
     "matplotlib>=3.7",
+    "scipy>=1.10",
+    "scikit-learn>=1.2",
+    "plotly>=5.0",
 ]
 
 [project.optional-dependencies]
