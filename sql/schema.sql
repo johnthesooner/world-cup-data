@@ -8,6 +8,7 @@
 DROP VIEW IF EXISTS world_cup_champions;
 DROP VIEW IF EXISTS world_cup_finals;
 DROP VIEW IF EXISTS world_cup_matches;
+DROP TABLE IF EXISTS elo_history;
 DROP TABLE IF EXISTS matches;
 DROP TABLE IF EXISTS goals;
 DROP TABLE IF EXISTS shootouts;
@@ -57,6 +58,23 @@ CREATE TABLE dim_team (
 CREATE TABLE known_champions (
     year     INTEGER PRIMARY KEY,
     champion TEXT NOT NULL
+);
+
+-- ELO rating history for every World Cup finals match, populated during build.
+-- home_elo_pre / away_elo_pre are the ratings going INTO the match (computed
+-- from all international matches up to that point, not just WC matches).
+CREATE TABLE elo_history (
+    match_date    TEXT    NOT NULL,
+    home_team     TEXT    NOT NULL,
+    away_team     TEXT    NOT NULL,
+    home_score    INTEGER NOT NULL,
+    away_score    INTEGER NOT NULL,
+    home_elo_pre  REAL    NOT NULL,
+    away_elo_pre  REAL    NOT NULL,
+    home_elo_post REAL    NOT NULL,
+    away_elo_post REAL    NOT NULL,
+    exp_home      REAL    NOT NULL,   -- pre-match expected score for home (0-1)
+    is_upset      INTEGER NOT NULL    -- 1 if the clear favourite lost
 );
 
 CREATE INDEX idx_matches_tournament ON matches (tournament);

@@ -4,12 +4,15 @@
     worldcup --rebuild            # re-download the dataset, rebuild, report
     worldcup build [--rebuild]    # build/validate the database only
     worldcup report               # write reports/report.md + charts, print tables
+    worldcup report --pdf         # also produce reports/WorldCup_Analytics.pdf
+    worldcup report --html        # also produce reports/report.html (Plotly)
     worldcup validate             # data-quality checks (read-only)
     worldcup team NAME [--since YEAR] [--include-qualifiers]
+    worldcup predict HOME AWAY [--neutral]
+    worldcup simulate [--n 10000] [--top N]
 
-The `team` command demonstrates parameterized queries: every user-supplied value
-(team name, year, tournament set) is passed as a bound parameter, never
-string-formatted into the SQL.
+The `team` and `predict` commands demonstrate parameterized queries / model use:
+user-supplied values are never string-formatted into SQL.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from . import config
 from .analyze import run
 from .build_db import build, ensure_db
 from .fetch_data import fetch
+from .models import fit_poisson_dc, predict_match, simulate_2026
 from .report import generate_report
 from .validate import main as validate_main
 
@@ -125,6 +129,42 @@ def _team_report(name: str, since: int = 0, include_qualifiers: bool = False) ->
     print()
 
 
+def _predict_cmd(home: str, away: str, neutral: bool) -> None:
+    """Print a formatted match prediction using the Poisson-DC model."""
+    ensure_db()
+    with sqlite3.connect(config.readonly_dsn(), uri=True) as conn:
+        try:
+            params = fit_poisson_dc(conn)
+            result = predict_match(params, home, away, neutral=neutral)
+        except ValueError as exc:
+            print(f"\nError: {exc}\n")
+            return
+
+    venue = "neutral ground" if neutral else "home soil"
+    print(f"\n{home} vs {away}  [{venue}]")
+    print("=" * 50)
+    print(f"  Home win : {result['home_win'] * 100:5.1f}%")
+    print(f"  Draw     : {result['draw'] * 100:5.1f}%")
+    print(f"  Away win : {result['away_win'] * 100:5.1f}%")
+    print(f"  Expected : {result['exp_home']:.2f} – {result['exp_away']:.2f}")
+    print()
+
+
+def _simulate_cmd(n_sims: int, top: int) -> None:
+    """Run Monte Carlo tournament simulation and print the top results."""
+    ensure_db()
+    with sqlite3.connect(config.readonly_dsn(), uri=True) as conn:
+        params = fit_poisson_dc(conn)
+
+    print(f"\nMonte Carlo 2026 simulation  (n={n_sims:,})")
+    print("=" * 50)
+    df = simulate_2026(params, n_sims=n_sims)
+    pd.set_option("display.max_rows", None)
+    pd.set_option("display.width", None)
+    print(df.head(top).to_string(index=False))
+    print()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="worldcup", description="World Cup analytics")
     parser.add_argument(
@@ -134,7 +174,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("build", help="build/validate the database only")
-    sub.add_parser("report", help="write reports/report.md and print tables")
+
+    report_p = sub.add_parser("report", help="write reports/report.md and print tables")
+    report_p.add_argument(
+        "--pdf", action="store_true", help="also write reports/WorldCup_Analytics.pdf"
+    )
+    report_p.add_argument(
+        "--html", action="store_true", help="also write reports/report.html (Plotly)"
+    )
+
     sub.add_parser("validate", help="run data-quality checks (read-only)")
 
     team = sub.add_parser("team", help="per-team report")
@@ -145,6 +193,18 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="include World Cup qualification matches, not just the finals",
     )
+
+    predict_p = sub.add_parser("predict", help="predict a match outcome (Poisson-DC model)")
+    predict_p.add_argument("home", help="home team name")
+    predict_p.add_argument("away", help="away team name")
+    predict_p.add_argument("--neutral", action="store_true", help="treat as a neutral-venue match")
+
+    sim_p = sub.add_parser("simulate", help="Monte Carlo 2026 World Cup simulation")
+    sim_p.add_argument(
+        "--n", type=int, default=10_000, help="number of simulations (default 10000)"
+    )
+    sim_p.add_argument("--top", type=int, default=16, help="show top N teams (default 16)")
+
     return parser
 
 
@@ -161,12 +221,18 @@ def main(argv: list[str] | None = None) -> None:
         if not args.rebuild:
             build()
     elif command == "report":
-        generate_report()
+        pdf = getattr(args, "pdf", False)
+        html = getattr(args, "html", False)
+        generate_report(pdf=pdf, html=html)
         run()
     elif command == "validate":
         validate_main()
     elif command == "team":
         _team_report(args.name, since=args.since, include_qualifiers=args.include_qualifiers)
+    elif command == "predict":
+        _predict_cmd(args.home, args.away, neutral=args.neutral)
+    elif command == "simulate":
+        _simulate_cmd(args.n, args.top)
 
 
 if __name__ == "__main__":

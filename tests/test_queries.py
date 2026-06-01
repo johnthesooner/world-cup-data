@@ -10,8 +10,8 @@ from worldcup.analyze import _parse_chart_spec, parse_queries
 
 def test_parses_every_named_block_and_skips_preamble():
     blocks = parse_queries(config.QUERIES_PATH.read_text())
-    # The file currently defines eleven analyses.
-    assert len(blocks) == 11
+    # The file currently defines 13 analyses (11 original + 2 ELO queries).
+    assert len(blocks) == 13
     for b in blocks:
         assert b["title"]  # non-empty title
         # A statement appears at some line start (blocks may open with comments).
@@ -22,9 +22,10 @@ def test_parses_every_named_block_and_skips_preamble():
 def test_chart_directives_are_parsed_correctly():
     blocks = parse_queries(config.QUERIES_PATH.read_text())
     charted = [b for b in blocks if b["chart"]]
-    # A chart per visualised query — currently 5 (1 line + 4 bars).
+    # 6 charted queries: 1 line (goals by year) + 5 bars (scorers, titles,
+    # titles-by-confederation, goal-timing, peak ELO).
     kinds = sorted(b["chart"]["kind"] for b in charted)
-    assert kinds == ["bar", "bar", "bar", "bar", "line"]
+    assert kinds == ["bar", "bar", "bar", "bar", "bar", "line"]
     by_year = next(b for b in blocks if b["title"].startswith("Tournaments"))
     assert by_year["chart"] == {
         "kind": "line",

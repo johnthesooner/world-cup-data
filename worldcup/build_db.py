@@ -16,6 +16,7 @@ import pandas as pd
 
 from . import config, reference
 from .fetch_data import fetch
+from .models import compute_elo_ratings
 from .validate import validate
 
 log = logging.getLogger(__name__)
@@ -62,6 +63,12 @@ def build() -> Path:
 
         _load_reference(conn)
         wc = validate(conn)
+
+        # ELO ratings over all matches; write WC rows to elo_history
+        elo_df = compute_elo_ratings(conn)
+        elo_df.to_sql("elo_history", conn, if_exists="append", index=False)
+        log.info("  loaded  %6s rows -> elo_history", f"{len(elo_df):,}")
+
         log.info(
             "\nDatabase ready: %s  (%s World Cup finals matches)",
             config.DB_PATH,

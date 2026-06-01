@@ -157,6 +157,39 @@ FROM world_cup_matches
 GROUP BY venue
 ORDER BY venue;
 
+-- name: Peak ELO rating by nation (top 20)
+-- ELO ratings are computed from all international matches chronologically, then
+-- recorded for World Cup finals matches. Peak ELO captures each nation's
+-- all-time high, which roughly aligns with their dominant era.
+-- chart: bar | x=team | y=peak_elo | title=Peak ELO rating by nation (top 20)
+SELECT team,
+       ROUND(MAX(home_elo_post), 0) AS peak_elo
+FROM (
+    SELECT home_team AS team, home_elo_post FROM elo_history
+    UNION ALL
+    SELECT away_team, away_elo_post FROM elo_history
+)
+GROUP BY team
+ORDER BY peak_elo DESC
+LIMIT 20;
+
+-- name: Most ELO upsets in World Cup history (top 15)
+-- An "upset" is defined as the pre-match favourite losing: home expected > 0.60
+-- but lost, or home expected < 0.40 but won. Higher ELO gap = bigger surprise.
+SELECT match_date,
+       home_team,
+       away_team,
+       home_score,
+       away_score,
+       ROUND(home_elo_pre, 0) AS home_elo,
+       ROUND(away_elo_pre, 0) AS away_elo,
+       ROUND(ABS(home_elo_pre - away_elo_pre), 0) AS elo_gap,
+       ROUND(exp_home, 3) AS expected_home_win
+FROM elo_history
+WHERE is_upset = 1
+ORDER BY elo_gap DESC
+LIMIT 15;
+
 -- name: When are World Cup goals scored? (by 15-minute band)
 -- Uses the goal-level data; goals without a recorded minute are excluded.
 -- chart: bar | x=band | y=goals | title=World Cup goals by 15-minute band
