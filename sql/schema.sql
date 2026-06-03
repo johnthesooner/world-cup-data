@@ -7,6 +7,7 @@
 -- Drop views before tables (views depend on them), then rebuild bottom-up.
 DROP VIEW IF EXISTS world_cup_champions;
 DROP VIEW IF EXISTS world_cup_finals;
+DROP VIEW IF EXISTS wc_goals;
 DROP VIEW IF EXISTS world_cup_matches;
 DROP TABLE IF EXISTS elo_history;
 DROP TABLE IF EXISTS matches;
@@ -93,6 +94,35 @@ CREATE INDEX idx_shootouts_key      ON shootouts (match_date, home_team, away_te
 -- do not. We surface the data as-is rather than impose a contestable re-merge.
 CREATE VIEW world_cup_matches AS
 SELECT * FROM matches WHERE tournament = 'FIFA World Cup';
+
+-- The blessed goals-of-the-finals join. Goals link to matches only by the
+-- natural key (match_date, home_team, away_team), and that key is NOT unique in
+-- the friendlies-inclusive `matches` table -- so a naive `goals JOIN matches`
+-- fans every goal row out severalfold and silently inflates any COUNT. Joining
+-- through world_cup_matches (one row per finals fixture) keeps it 1:1. Always
+-- read World Cup goals from here rather than re-deriving the join.
+CREATE VIEW wc_goals AS
+SELECT g.goal_id,
+       g.match_date,
+       CAST(strftime('%Y', g.match_date) AS INTEGER) AS year,
+       m.home_team,
+       m.away_team,
+       m.home_score,
+       m.away_score,
+       m.city,
+       m.country,
+       g.team,
+       g.scorer,
+       g.minute,
+       g.own_goal,
+       g.penalty,
+       d.confederation
+FROM goals g
+JOIN world_cup_matches m
+  ON  g.match_date = m.match_date
+  AND g.home_team  = m.home_team
+  AND g.away_team  = m.away_team
+LEFT JOIN dim_team d ON g.team = d.team;
 
 -- The "final" of each tournament, derived heuristically as the last match of
 -- that year's finals (latest date, breaking ties by match_id). This holds for

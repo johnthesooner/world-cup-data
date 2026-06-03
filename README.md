@@ -52,7 +52,7 @@ Outputs that land on disk:
 | --- | --- |
 | `worldcup.db` | SQLite database (rebuildable; gitignored) |
 | `data/*.csv` | cached source CSVs (gitignored) |
-| `charts/*.png` | 10 charts: SQL-query charts + M3 analytical charts |
+| `charts/*.png` | analytical charts (SQL-query + M3) plus the 3 generative art pieces (`worldcup art`) |
 | `reports/report.md` | Markdown report — tables + embedded charts, viewable on GitHub |
 | `reports/WorldCup_Analytics.pdf` | PDF version with cover page (`--pdf`) |
 | `reports/report.html` | Self-contained interactive Plotly report (`--html`) |
@@ -92,6 +92,32 @@ centrepiece:
 
 See [the 1950 caveat](#known-limitation--1950) below.
 
+## Generative data-art
+
+The same data, rendered as art rather than charts. Every mark is a real event —
+nothing is decorative. Build them all with `worldcup art` (`worldcup/art.py`).
+
+**The Heartbeat of the World Cup** — every one of the 2,720 finals goals as a
+glowing petal: angle = the minute it was scored (a 90′ clock), ring = the
+tournament year, colour = the scoring confederation. The bloom brightens where
+goals pile up, exposing the surge before half-time and the eruption at full
+time. Hollow rings are penalties; the dimmed outer band is stoppage/extra time.
+An interactive Plotly twin ([`reports/world_cup_heartbeat.html`](reports/world_cup_heartbeat.html))
+lets you hover any goal and isolate a confederation.
+
+![Heartbeat of the World Cup](charts/world_cup_heartbeat.png)
+
+**Rivers of Strength** — the leading nations' Elo ratings flowing as a
+streamgraph across every edition; band width is strength above 1300.
+
+![Rivers of Strength](charts/world_cup_elo_rivers.png)
+
+**Constellation of Champions** — each title a star on a clock of history, a
+nation's titles wired into its own orbital ring (canonical champions, so 1950
+is Uruguay, not the final-match heuristic's Sweden).
+
+![Constellation of Champions](charts/world_cup_constellation.png)
+
 ## Project layout
 
 ```
@@ -104,14 +130,15 @@ worldcup/        package
   models.py        ELO ratings, Poisson-DC model, Monte Carlo simulation,
                    logistic match predictor (temporal CV, Brier score)
   report.py        write report.md / PDF / interactive HTML
+  art.py           generative data-art: heartbeat bloom, Elo rivers, constellation
   cli.py           `worldcup` console command (all subcommands)
   reference.py     curated dim_team (confederation map) + KNOWN_CHAMPIONS
 
 sql/
-  schema.sql       tables + elo_history, world_cup_matches / _finals / _champions
+  schema.sql       tables + elo_history, wc_goals + world_cup_matches / _finals / _champions
   queries.sql      13 analysis blocks (`-- name:` headers, optional `-- chart:`)
 
-tests/             35-test offline pytest suite over in-memory SQLite fixtures
+tests/             offline pytest suite over in-memory SQLite fixtures
 notebooks/         exploratory Jupyter notebook
 .github/workflows/ ruff + mypy + pytest CI
 pyproject.toml     deps, dev extras, ruff/mypy/pytest config, console_scripts
@@ -130,6 +157,7 @@ pyproject.toml     deps, dev extras, ruff/mypy/pytest config, console_scripts
 | `worldcup predict HOME AWAY [--neutral]` | Match prediction via Poisson-DC model |
 | `worldcup simulate [--n N] [--top N]` | Monte Carlo 2026 championship probabilities |
 | `worldcup forecast [--n N]` | Full 2026 WC group-stage + knockout simulation → `reports/wc2026_forecast.md` |
+| `worldcup art [--no-png] [--no-html]` | Render the generative data-art (heartbeat bloom, Elo rivers, constellation) |
 
 ## Data source
 

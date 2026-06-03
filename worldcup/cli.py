@@ -10,6 +10,7 @@
     worldcup team NAME [--since YEAR] [--include-qualifiers]
     worldcup predict HOME AWAY [--neutral]
     worldcup simulate [--n 10000] [--top N]
+    worldcup art [--no-html] [--no-png]   # generative "Heartbeat" data-art
 
 The `team` and `predict` commands demonstrate parameterized queries / model use:
 user-supplied values are never string-formatted into SQL.
@@ -25,6 +26,7 @@ import pandas as pd
 
 from . import config
 from .analyze import run
+from .art import build_all as build_art
 from .build_db import build, ensure_db
 from .fetch_data import fetch
 from .forecast import generate_forecast
@@ -213,6 +215,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sim_p.add_argument("--top", type=int, default=16, help="show top N teams (default 16)")
 
+    art_p = sub.add_parser(
+        "art", help="render the 'Heartbeat of the World Cup' generative data-art"
+    )
+    art_p.add_argument("--no-png", action="store_true", help="skip the static PNG poster")
+    art_p.add_argument("--no-html", action="store_true", help="skip the interactive HTML")
+
     return parser
 
 
@@ -246,6 +254,9 @@ def main(argv: list[str] | None = None) -> None:
         _predict_cmd(args.home, args.away, neutral=args.neutral)
     elif command == "simulate":
         _simulate_cmd(args.n, args.top)
+    elif command == "art":
+        for path in build_art(no_png=args.no_png, no_html=args.no_html):
+            print(f"Wrote {path}")
 
 
 if __name__ == "__main__":
