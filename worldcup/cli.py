@@ -29,6 +29,7 @@ from .build_db import build, ensure_db
 from .fetch_data import fetch
 from .models import fit_poisson_dc, predict_match, simulate_2026
 from .report import generate_report
+from .tournament import generate_forecast
 from .validate import main as validate_main
 
 log = logging.getLogger(__name__)
@@ -194,6 +195,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="include World Cup qualification matches, not just the finals",
     )
 
+    forecast_p = sub.add_parser(
+        "forecast", help="simulate the full 2026 WC and write reports/wc2026_forecast.md"
+    )
+    forecast_p.add_argument(
+        "--n", type=int, default=10_000, help="number of simulations (default 10000)"
+    )
+
     predict_p = sub.add_parser("predict", help="predict a match outcome (Poisson-DC model)")
     predict_p.add_argument("home", help="home team name")
     predict_p.add_argument("away", help="away team name")
@@ -229,6 +237,11 @@ def main(argv: list[str] | None = None) -> None:
         validate_main()
     elif command == "team":
         _team_report(args.name, since=args.since, include_qualifiers=args.include_qualifiers)
+    elif command == "forecast":
+        ensure_db()
+        with sqlite3.connect(config.readonly_dsn(), uri=True) as conn:
+            path = generate_forecast(conn, n_sims=args.n)
+        print(f"\nForecast written -> {path}\n")
     elif command == "predict":
         _predict_cmd(args.home, args.away, neutral=args.neutral)
     elif command == "simulate":
