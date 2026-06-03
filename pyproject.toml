@@ -6,6 +6,8 @@ build-backend = "setuptools.build_meta"
 name = "world-cup-data"
 version = "0.1.0"
 description = "Reproducible ETL + SQL analytics over FIFA World Cup data (Python + SQLite)."
+readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = [
     "pandas>=2.0",
@@ -28,6 +30,9 @@ worldcup = "worldcup.cli:main"
 [tool.setuptools]
 packages = ["worldcup"]
 
+[tool.setuptools.package-data]
+worldcup = ["py.typed", "wc2026_fixtures.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Lets `pytest` import the package without an editable install (CI installs it
@@ -44,11 +49,17 @@ extend-exclude = ["notebooks"]
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.per-file-ignores]
-# matplotlib's backend must be selected before pyplot is imported, which forces
-# an import below module-level code.
-"worldcup/analyze.py" = ["E402"]
+# matplotlib.use("Agg") must be called between `import matplotlib` and
+# `import matplotlib.pyplot`, which forces an out-of-order import. Suppress
+# E402 (module-level import not at top) for every file that follows this pattern
+# rather than scattering `# noqa: E402` comments through the source.
+"worldcup/analyze.py"   = ["E402"]
+"worldcup/report.py"    = ["E402"]
+"worldcup/forecast.py"  = ["E402"]
 
 [tool.mypy]
 python_version = "3.10"
-ignore_missing_imports = true   # pandas/matplotlib ship without bundled stubs
+ignore_missing_imports = true   # pandas/matplotlib/sklearn ship without bundled stubs
 warn_unused_ignores = true
+# art.py is a standalone poster script; its polar-axis APIs confuse mypy.
+exclude = ["worldcup/art\\.py"]

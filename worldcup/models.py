@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import math
 import sqlite3
+from typing import TypedDict
 
 import numpy as np
 import pandas as pd
@@ -27,6 +28,42 @@ from sklearn.model_selection import TimeSeriesSplit
 from sklearn.preprocessing import StandardScaler
 
 log = logging.getLogger(__name__)
+
+
+# ── Public TypedDicts for structured return values ────────────────────────────
+
+class DCParams(TypedDict):
+    """Parameters returned by :func:`fit_poisson_dc`."""
+
+    teams:       list[str]     # team names (index aligns to attack/defense arrays)
+    attack:      np.ndarray    # attack ratings (Σ = 0 by identifiability constraint)
+    defense:     np.ndarray    # defence ratings
+    home_adv:    float         # log-scale home-advantage term
+    rho:         float         # Dixon-Coles τ low-score correction
+    latest_date: str           # ISO date of last training match (decay anchor)
+
+
+class MatchPrediction(TypedDict):
+    """Win/draw/loss probabilities returned by :func:`predict_match`."""
+
+    home_team: str
+    away_team: str
+    home_win:  float   # P(home wins 90 min)
+    draw:      float   # P(draw after 90 min)
+    away_win:  float   # P(away wins 90 min)
+    exp_home:  float   # expected goals for home team (λ)
+    exp_away:  float   # expected goals for away team (μ)
+
+
+class MatchModelResult(TypedDict):
+    """Bundle returned by :func:`build_match_model`."""
+
+    model:       LogisticRegression
+    scaler:      StandardScaler
+    features:    list[str]
+    cv_scores:   list[float]           # per-fold Brier scores
+    brier:       float                 # mean CV Brier score
+    calibration: dict[str, list[float]]  # prob_true / prob_pred lists
 
 # ── ELO hyper-parameters ──────────────────────────────────────────────────
 ELO_INITIAL = 1500.0
@@ -224,7 +261,7 @@ def _neg_log_likelihood(
     return total
 
 
-def fit_poisson_dc(conn: sqlite3.Connection) -> dict:
+def fit_poisson_dc(conn: sqlite3.Connection) -> DCParams:
     """Fit the Poisson + Dixon-Coles model on the last DC_LAST_N_WC World Cups.
 
     Returns a dict with keys:
@@ -314,11 +351,11 @@ def fit_poisson_dc(conn: sqlite3.Connection) -> dict:
 # ─────────────────────────────────────────────────────────────────────────
 
 def predict_match(
-    params: dict,
+    params: DCParams,
     home: str,
     away: str,
     neutral: bool = False,
-) -> dict:
+) -> MatchPrediction:
     """Predict match outcome using the Poisson DC model.
 
     Returns a dict with:
@@ -374,7 +411,7 @@ def predict_match(
 # Monte Carlo 2026 simulation
 # ─────────────────────────────────────────────────────────────────────────
 
-def _simulate_match(params: dict, home: str, away: str, neutral: bool = True) -> str:
+def _simulate_match(params: DCParams, home: str, away: str, neutral: bool = True) -> str:
     """Simulate one match; return the winner (draws go to 50/50 coin-flip)."""
     p = predict_match(params, home, away, neutral=neutral)
     r = np.random.random()
@@ -387,7 +424,7 @@ def _simulate_match(params: dict, home: str, away: str, neutral: bool = True) ->
 
 
 def simulate_2026(
-    params: dict,
+    params: DCParams,
     n_sims: int = 10_000,
     rng_seed: int | None = 42,
 ) -> pd.DataFrame:
@@ -506,7 +543,7 @@ def _build_rolling_features(df: pd.DataFrame, window: int = 6) -> pd.DataFrame:
     return pd.DataFrame(feat_rows)
 
 
-def build_match_model(conn: sqlite3.Connection) -> dict:
+def build_match_model(conn: sqlite3.Connection) -> MatchModelResult:
     """Train a logistic regression match predictor with temporal cross-validation.
 
     Uses rolling 6-match form features computed *strictly before* each match,

@@ -25,6 +25,7 @@ from scipy import stats
 
 from . import config
 from .build_db import ensure_db
+from .utils import slug
 
 log = logging.getLogger(__name__)
 
@@ -58,10 +59,6 @@ def _parse_chart_spec(spec: str) -> dict:
     return out
 
 
-def _slug(title: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "_", title.lower()).strip("_")
-
-
 def _render_chart(df: pd.DataFrame, chart: dict, title: str) -> Path:
     config.CHART_DIR.mkdir(exist_ok=True)
     fig, ax = plt.subplots(figsize=(9, 5))
@@ -76,7 +73,7 @@ def _render_chart(df: pd.DataFrame, chart: dict, title: str) -> Path:
     ax.set_title(chart.get("title", title))
     ax.grid(True, alpha=0.3)
     fig.tight_layout()
-    path = config.CHART_DIR / f"{_slug(title)}.png"
+    path = config.CHART_DIR / f"{slug(title)}.png"
     fig.savefig(path, dpi=120)
     plt.close(fig)
     return path

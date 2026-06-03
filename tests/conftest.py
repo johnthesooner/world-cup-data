@@ -84,6 +84,65 @@ _CHAMP_DIM = [
 ]
 
 
+# ── Shared Poisson-DC model fixture ──────────────────────────────────────────
+# Used by both test_models.py and test_tournament.py.
+# 12 teams, 24 World Cup matches across two editions (2014, 2018).
+# Teams not present receive the global-mean fallback in tournament simulations.
+
+DC_TEAMS = [
+    "Brazil", "Germany", "France", "Argentina", "Spain", "England",
+    "Italy", "Portugal", "Belgium", "Croatia", "Netherlands", "Mexico",
+]
+
+_dc_matches: list[tuple] = []
+_mid = 1
+_T = DC_TEAMS
+for _yr, _pairs in [
+    (2014, [
+        (_T[0], _T[1], 1, 7), (_T[2],  _T[3], 0, 1), (_T[4],  _T[5], 1, 0),
+        (_T[6], _T[7], 2, 2), (_T[8],  _T[9], 2, 1), (_T[0],  _T[2], 1, 2),
+        (_T[1], _T[3], 1, 0), (_T[4],  _T[6], 0, 1), (_T[5],  _T[8], 2, 3),
+        (_T[7], _T[9], 1, 1), (_T[10], _T[11], 2, 1), (_T[0], _T[10], 1, 1),
+    ]),
+    (2018, [
+        (_T[1],  _T[0], 2, 0), (_T[3],  _T[2], 1, 0), (_T[5],  _T[4], 0, 2),
+        (_T[7],  _T[6], 1, 0), (_T[9],  _T[8], 0, 1), (_T[2],  _T[1], 1, 2),
+        (_T[0],  _T[3], 2, 2), (_T[4],  _T[7], 3, 3), (_T[8],  _T[5], 2, 0),
+        (_T[6],  _T[9], 3, 0), (_T[10], _T[11], 0, 0), (_T[11], _T[3], 1, 2),
+    ]),
+]:
+    for _h, _a, _hs, _as in _pairs:
+        _dc_matches.append(
+            (_mid, f"{_yr}-06-{10 + (_mid % 18):02d}", _h, _a, _hs, _as,
+             "FIFA World Cup", "City", "Country", 1)
+        )
+        _mid += 1
+
+DC_MATCHES: list[tuple] = _dc_matches  # public alias for tests that need it
+
+
+@pytest.fixture
+def dc_db() -> sqlite3.Connection:
+    """In-memory DB seeded with 24 WC matches across 12 teams (2014 + 2018)."""
+    conn = _connect_with_schema()
+    conn.executemany(
+        "INSERT INTO matches (match_id, match_date, home_team, away_team, "
+        "home_score, away_score, tournament, city, country, neutral) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?)",
+        DC_MATCHES,
+    )
+    conn.commit()
+    yield conn
+    conn.close()
+
+
+@pytest.fixture
+def dc_params(dc_db):
+    """Fitted Poisson-DC parameters from the shared dc_db fixture."""
+    from worldcup.models import fit_poisson_dc
+    return fit_poisson_dc(dc_db)
+
+
 @pytest.fixture
 def champ_db() -> sqlite3.Connection:
     conn = _connect_with_schema()

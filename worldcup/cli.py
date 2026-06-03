@@ -27,9 +27,9 @@ from . import config
 from .analyze import run
 from .build_db import build, ensure_db
 from .fetch_data import fetch
+from .forecast import generate_forecast
 from .models import fit_poisson_dc, predict_match, simulate_2026
 from .report import generate_report
-from .tournament import generate_forecast
 from .validate import main as validate_main
 
 log = logging.getLogger(__name__)
