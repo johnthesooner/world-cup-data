@@ -17,3 +17,7 @@ venv/
 *.egg-info/
 build/
 dist/
+
+.env
+.env.local
+.env.*.local

@@ -218,6 +218,29 @@ out-of-sample calibration: **0.231 ± 0.007** across the five temporal folds,
 versus **0.248** for a base-rate baseline and **0.250** for a coin flip — a real
 but modest ~7 % Brier-skill improvement. The honest framing is the point.
 
+## Model performance
+
+The logistic match predictor is evaluated **out-of-sample** with 5-fold
+`TimeSeriesSplit` (every test fold strictly later than its training data):
+
+| Forecaster | Brier ↓ | Skill vs base rate |
+| --- | --- | --- |
+| **Match predictor** (logistic, rolling form) | **0.231 ± 0.007** | **+7.0 %** |
+| Base-rate baseline (predict the prior) | 0.248 | — |
+| Coin flip (0.5) | 0.250 | — |
+
+The reliability diagram below (predicted win probability vs. observed frequency)
+shows the model is reasonably well-calibrated — it sits close to the diagonal,
+mildly under-confident in the mid-range. International football is genuinely hard
+to forecast from form alone, so a small-but-real, *calibrated* edge over the base
+rate is the honest result. Regenerate with `python scripts/calibration.py`.
+
+![reliability diagram](charts/match_predictor_calibration.png)
+
+> *RPS (the ordinal 1X2 metric) and a closing-odds market baseline are the natural
+> next benchmarks — both need club-league odds history, which the international
+> dataset doesn't carry; tracked as future work.*
+
 ## Design decisions worth knowing about
 
 | Decision | Why |
