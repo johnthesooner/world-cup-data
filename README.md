@@ -33,6 +33,8 @@ steady decline. From 1962 onward the slope is close to flat (p = 0.11).
 ## What I would do differently
 
 - Train the goal model on all internationals, or use Elo as an input.
+- Give first-time teams a proper starting rating. Seven had no World Cup history, and the model placed them
+  below average partly by accident.
 - Use the real knockout bracket. The forecast used an approximation.
 - Set the comparison methods before the tournament, so they count as forecasts too.
 

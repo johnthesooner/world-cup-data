@@ -2,7 +2,12 @@
 
 The forecast in ``reports/wc2026_forecast.md`` was committed on 2 June 2026, nine
 days before the tournament. This module reads that file as published, compares it
-with the results in ``wc2026_results.csv``, and never refits or edits it.
+with the results in ``wc2026_results.csv``, and never edits it.
+
+The forecast listed chances of reaching each round, not single-match chances. Those come
+from the same goal model, fitted again on the same matches and saved in
+``wc2026_model_params.json``. They are saved because a new fit moves slightly between
+computers: see ``load_model_params``.
 
 Two comparisons put the scores in context:
 
@@ -13,6 +18,7 @@ Two comparisons put the scores in context:
 
 from __future__ import annotations
 
+import json
 import logging
 import sqlite3
 from pathlib import Path
@@ -27,13 +33,14 @@ from scipy.stats import poisson
 from sklearn.linear_model import LogisticRegression
 
 from . import config
-from .models import DCParams, _walk_elo, current_elo_ratings, fit_poisson_dc
+from .models import DCParams, _walk_elo, current_elo_ratings
 from .tournament import DRAW_TO_MODEL, _expected_goals
 from .utils import df_to_markdown
 
 log = logging.getLogger(__name__)
 
 RESULTS_PATH = Path(__file__).parent / "wc2026_results.csv"
+PARAMS_PATH = Path(__file__).parent / "wc2026_model_params.json"
 FORECAST_PATH = config.REPORTS_DIR / "wc2026_forecast.md"
 KICKOFF = "2026-06-11"
 ELO_FIT_FROM = "2002-01-01"
@@ -68,6 +75,25 @@ def load_published_forecast(path: Path = FORECAST_PATH) -> pd.DataFrame:
 
 def load_results(path: Path = RESULTS_PATH) -> pd.DataFrame:
     return pd.read_csv(path, keep_default_na=False)
+
+
+def load_model_params(path: Path = PARAMS_PATH) -> DCParams:
+    """The goal model's ratings, as fitted on World Cup finals from 1994 to 2022.
+
+    China and Trinidad and Tobago never scored in those matches, so their best attack rating
+    is minus infinity and the optimizer stops at a point that depends on the computer. The
+    ratings must sum to zero, so that point shifts every other team against the zero that
+    first-time teams are given. Scoring one saved fit keeps the scorecard reproducible.
+    """
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return DCParams(
+        teams=raw["teams"],
+        attack=np.array(raw["attack"]),
+        defense=np.array(raw["defense"]),
+        home_adv=raw["home_adv"],
+        rho=raw["rho"],
+        latest_date=raw["latest_date"],
+    )
 
 
 def _winner(match: pd.Series) -> str:
@@ -168,7 +194,7 @@ def score_group_matches(conn: sqlite3.Connection, results: pd.DataFrame) -> tupl
     group = results[results["stage"] == "group"].reset_index(drop=True)
     outcome = _outcome(group["home_score"], group["away_score"])
     probs = {
-        "Published goal model (Poisson)": poisson_probs(fit_poisson_dc(conn), group),
+        "Goal model behind the forecast (Poisson)": poisson_probs(load_model_params(), group),
         "ELO ratings (added afterwards)": elo_probs(conn, group),
         "No skill (past World Cup averages)": base_rate_probs(conn, len(group)),
     }
@@ -288,7 +314,12 @@ ELO's 32 highest-rated teams included {elo_right} of the 32 that advanced.
 - **The ELO column is hindsight.** The ratings use only matches played before the tournament, but
   the decision to compare them was made after it.
 - **The goal model learned only from World Cup finals, 1994 to 2022.** Some teams were rated on three
-  matches, and first-time teams got the average. ELO uses every international.
+  matches. ELO uses every international.
+- **Seven teams had no matches in that data, and their rating was partly arbitrary.** They were given
+  zero, which was meant to be average. The average rated team was about 0.37 in attack and 0.36 in
+  defense, so they started below it. Two teams that never scored set where zero fell.
+- **The match table uses one saved fit of the model,** on the same matches as the forecast. A new
+  fit on another computer moved the goal model's score by 0.0003.
 - **The simulation approximated the knockout bracket**, because the real one had not been coded in.
 - **The simulation drew each side's goals independently.** The low-score correction was fitted but
   was not used when simulating scores.

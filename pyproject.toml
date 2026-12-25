@@ -28,7 +28,7 @@ worldcup = "worldcup.cli:main"
 packages = ["worldcup"]
 
 [tool.setuptools.package-data]
-worldcup = ["py.typed", "wc2026_fixtures.json", "wc2026_results.csv"]
+worldcup = ["py.typed", "wc2026_fixtures.json", "wc2026_results.csv", "wc2026_model_params.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

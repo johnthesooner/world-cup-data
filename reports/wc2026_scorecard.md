@@ -29,7 +29,7 @@ The ranked probability score (RPS) covers win, draw and loss together. Lower is 
 
 | method | mean_rps | most_likely_result_right |
 | --- | --- | --- |
-| Published goal model (Poisson) | 0.164 | 42 of 72 |
+| Goal model behind the forecast (Poisson) | 0.164 | 42 of 72 |
 | ELO ratings (added afterwards) | 0.1634 | 42 of 72 |
 | No skill (past World Cup averages) | 0.2231 | 33 of 72 |
 
@@ -58,7 +58,12 @@ ELO's 32 highest-rated teams included 26 of the 32 that advanced.
 - **The ELO column is hindsight.** The ratings use only matches played before the tournament, but
   the decision to compare them was made after it.
 - **The goal model learned only from World Cup finals, 1994 to 2022.** Some teams were rated on three
-  matches, and first-time teams got the average. ELO uses every international.
+  matches. ELO uses every international.
+- **Seven teams had no matches in that data, and their rating was partly arbitrary.** They were given
+  zero, which was meant to be average. The average rated team was about 0.37 in attack and 0.36 in
+  defense, so they started below it. Two teams that never scored set where zero fell.
+- **The match table uses one saved fit of the model,** on the same matches as the forecast. A new
+  fit on another computer moved the goal model's score by 0.0003.
 - **The simulation approximated the knockout bracket**, because the real one had not been coded in.
 - **The simulation drew each side's goals independently.** The low-score correction was fitted but
   was not used when simulating scores.

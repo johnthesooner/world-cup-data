@@ -20,6 +20,24 @@ def test_published_forecast_is_read_as_printed():
     assert df["group_advance_pct"].sum() == pytest.approx(32, abs=0.05)
 
 
+def test_saved_ratings_match_the_forecast_model():
+    params = sc.load_model_params()
+    assert len(params["teams"]) == len(params["attack"]) == len(params["defense"]) == 68
+    assert params["attack"].sum() == pytest.approx(0, abs=1e-3)
+    assert params["latest_date"] == "2022-12-18"
+    # The two teams that never scored are why a refit is not reproducible.
+    never_scored = {t for t, a in zip(params["teams"], params["attack"], strict=True) if a < -5}
+    assert never_scored == {"China PR", "Trinidad and Tobago"}
+
+
+def test_group_match_scores_do_not_depend_on_a_refit():
+    res = sc.load_results()
+    group = res[res["stage"] == "group"].reset_index(drop=True)
+    probs = sc.poisson_probs(sc.load_model_params(), group)
+    outcome = sc._outcome(group["home_score"], group["away_score"])
+    assert sc.ranked_probability_score(probs, outcome).mean() == pytest.approx(0.1640, abs=5e-5)
+
+
 def test_results_cover_the_whole_tournament():
     res = sc.load_results()
     assert res["stage"].value_counts().to_dict() == {
