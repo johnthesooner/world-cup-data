@@ -26,6 +26,8 @@ from .utils import df_to_markdown
 
 log = logging.getLogger(__name__)
 
+PUBLISHED = config.REPORTS_DIR / "wc2026_forecast.md"
+
 # ── Report copy ───────────────────────────────────────────────────────────────
 
 _INTRO = """\
@@ -74,12 +76,17 @@ def generate_forecast(
 ) -> Path:
     """Fit the DC model, run the simulation, write the forecast report.
 
-    Writes:
-      - ``reports/wc2026_forecast.md``
-      - ``charts/wc2026_championship_probs.png``
-      - ``charts/wc2026_group_advance.png``
+    Writes, by default:
+      - ``reports/wc2026_forecast_rerun.md``
+      - ``charts/wc2026_forecast_rerun_championship_probs.png``
+      - ``charts/wc2026_forecast_rerun_group_advance.png``
+
+    ``reports/wc2026_forecast.md`` is the forecast published before the tournament
+    and scored by :mod:`worldcup.scorecard`, so this refuses to write over it.
     """
-    out_path = out_path or config.REPORTS_DIR / "wc2026_forecast.md"
+    out_path = out_path or config.REPORTS_DIR / "wc2026_forecast_rerun.md"
+    if out_path.resolve() == PUBLISHED.resolve():
+        raise ValueError(f"{PUBLISHED.name} is the published forecast and must not be overwritten")
     config.REPORTS_DIR.mkdir(exist_ok=True)
     config.CHART_DIR.mkdir(exist_ok=True)
 
@@ -89,8 +96,8 @@ def generate_forecast(
     log.info("  forecast  running %s simulations …", f"{n_sims:,}")
     df = simulate_tournament(params, n_sims=n_sims)
 
-    champ_chart = _championship_chart(df, n_sims)
-    group_chart = _group_advance_chart(df, n_sims)
+    champ_chart = _championship_chart(df, n_sims, config.CHART_DIR / f"{out_path.stem}_championship_probs.png")
+    group_chart = _group_advance_chart(df, n_sims, config.CHART_DIR / f"{out_path.stem}_group_advance.png")
 
     fixtures   = load_fixtures()
     groups_map = fixtures["groups"]
@@ -147,7 +154,7 @@ def _section_groups(
 
 # ── Chart helpers ─────────────────────────────────────────────────────────────
 
-def _championship_chart(df: pd.DataFrame, n_sims: int) -> Path:
+def _championship_chart(df: pd.DataFrame, n_sims: int, path: Path) -> Path:
     """Horizontal bar chart of top-20 championship probabilities."""
     top20 = df.head(20)
     fig, ax = plt.subplots(figsize=(11, 6))
@@ -161,13 +168,12 @@ def _championship_chart(df: pd.DataFrame, n_sims: int) -> Path:
     ax.set_title(f"2026 World Cup championship probabilities (top 20, n={n_sims:,})")
     ax.grid(True, axis="x", alpha=0.3)
     fig.tight_layout()
-    path = config.CHART_DIR / "wc2026_championship_probs.png"
     fig.savefig(path, dpi=120)
     plt.close(fig)
     return path
 
 
-def _group_advance_chart(df: pd.DataFrame, n_sims: int) -> Path:
+def _group_advance_chart(df: pd.DataFrame, n_sims: int, path: Path) -> Path:
     """Small-multiples chart: group-advance probability for each group."""
     fixtures   = load_fixtures()
     groups     = sorted(fixtures["groups"].keys())
@@ -198,7 +204,6 @@ def _group_advance_chart(df: pd.DataFrame, n_sims: int) -> Path:
         axes[j // n_cols][j % n_cols].set_visible(False)
 
     fig.tight_layout()
-    path = config.CHART_DIR / "wc2026_group_advance.png"
     fig.savefig(path, dpi=120)
     plt.close(fig)
     return path

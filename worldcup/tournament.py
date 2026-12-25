@@ -79,8 +79,9 @@ def _expected_goals(
 ) -> tuple[float, float]:
     """Return *(λ_home, μ_away)* using DC model params.
 
-    Teams absent from the model receive the global-mean parameters
-    (attack=0, defense=0), giving ≈1.0 expected goals each on neutral ground.
+    Teams absent from the model get attack=0 and defense=0, giving ≈1.0 expected goals each
+    against one another. That is below the average rated team, not equal to it: teams that
+    never scored pull zero down (see ``scorecard.load_model_params``).
     """
     known = set(params["teams"])
     t_idx = {t: i for i, t in enumerate(params["teams"])}

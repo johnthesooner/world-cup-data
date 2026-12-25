@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>World Cup Data — analytics, modeling & data-art</title>
+<title>World Cup data: 92 years of results and a scored 2026 forecast</title>
+<meta name="description" content="SQL and Python analysis of every men's World Cup finals match from 1930 to 2022, plus a 2026 forecast published before the tournament and scored after it." />
 <style>
   :root { color-scheme: light dark; }
   body { font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -23,28 +24,37 @@
 </style>
 </head>
 <body>
-  <h1>World Cup Data</h1>
-  <p class="sub">A reproducible ETL → SQL analytics → predictive-modeling pipeline over
-  <b>49,257</b> international football matches (1872–2022), pinned to an exact dataset commit.</p>
+  <h1>World Cup data</h1>
+  <p class="sub">What 92 years of results say, and how my 2026 forecast did. SQL and Python analysis of
+  <b>964</b> finals matches from 1930 to 2022.</p>
 
-  <h2>Interactive reports</h2>
+  <h2>I published a 2026 forecast, then scored it</h2>
+  <p>The forecast was committed nine days before kickoff. It was useful for predicting which teams would leave
+  the groups, with 33% less error than a no-skill guess. It was weak at picking the champion, and its top three
+  teams all missed the semi-finals. Simple Elo ratings had the two finalists, Argentina and Spain, ranked first
+  and second. I made the Elo comparison after the tournament.</p>
+  <img src="charts/wc2026_scorecard.png" alt="Published title chances. France, Spain, England and Argentina reached the semi-finals. The top three, Netherlands, Colombia and Germany, did not." />
+  <a class="card" href="https://github.com/johnthesooner/world-cup-data/blob/main/reports/wc2026_scorecard.md">
+    <b>Full scorecard</b>
+    <span>Every stage scored, the group matches, and what limits the comparison.</span>
+  </a>
+
+  <h2>Hosting helps, even after allowing for team strength</h2>
+  <p>Hosts won 17.5 points more of the available points than their ratings predicted
+  (95% interval 10.8 to 24.0).</p>
+  <img src="charts/host_advantage_bootstrap.png" alt="Hosts win 17.5 percentage points more of the available points than Elo predicts. First-listed teams on neutral ground win about what Elo predicts." />
+
+  <h2>Reports</h2>
   <a class="card" href="reports/report.html">
-    <b>📊 Full analytics report →</b>
-    <span>13 SQL analyses, tables and charts, rendered as a self-contained interactive page.</span>
+    <b>Full analysis report</b>
+    <span>14 SQL analyses with tables and interactive charts.</span>
   </a>
   <a class="card" href="reports/world_cup_heartbeat.html">
-    <b>🎨 The Heartbeat of the World Cup (data-art) →</b>
-    <span>Every one of 2,720 finals goals as a glowing petal — hover any goal, isolate a confederation.</span>
+    <b>The Heartbeat of the World Cup</b>
+    <span>All 2,720 finals goals from 1930 to 2022, placed by the minute they were scored.</span>
   </a>
 
-  <h2>Match-predictor performance</h2>
-  <p>A logistic predictor with rolling-form features, evaluated <b>out-of-sample</b> via 5-fold
-  <code>TimeSeriesSplit</code>: <b>Brier 0.231 ± 0.007</b> vs <b>0.248</b> for a base-rate baseline
-  (~7% calibrated skill). International football is genuinely hard to forecast from form alone —
-  the honest, calibrated result is the point.</p>
-  <img src="charts/match_predictor_calibration.png" alt="Reliability diagram for the match predictor" />
-
-  <h2>Generative data-art</h2>
+  <h2 id="art">Data art</h2>
   <div class="grid">
     <img src="charts/world_cup_heartbeat.png" alt="Heartbeat of the World Cup" />
     <img src="charts/world_cup_elo_rivers.png" alt="Rivers of Strength — Elo streamgraph" />
@@ -52,8 +62,8 @@
   </div>
 
   <footer>
-    Built by John Seals · Dixon-Coles MLE, ELO, Monte-Carlo simulation, 60 tests, deterministic build.
-    Source &amp; methodology on <a href="https://github.com/johnthesooner/world-cup-data">GitHub</a>.
+    Built by John Seals. <a href="https://github.com/johnthesooner/world-cup-data">Code, SQL and method on GitHub</a>.
+    Data: <a href="https://github.com/martj42/international_results">martj42/international_results</a> (CC0).
   </footer>
 </body>
 </html>

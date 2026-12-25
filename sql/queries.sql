@@ -143,10 +143,11 @@ GROUP BY d.confederation
 ORDER BY titles DESC;
 
 -- name: Host-nation advantage (home soil vs neutral ground)
--- For non-neutral finals matches the listed home_team is the host nation, so
--- comparing the home win rate across the two venue types isolates host
--- advantage. (On neutral ground "home" is just the dataset's listing order, a
--- coin-flip baseline.) Percentages are from the home_team's perspective.
+-- For non-neutral finals matches the listed home_team is the host nation. On
+-- neutral ground "home" is only the dataset's listing order, and the team listed
+-- first tends to be the stronger one (it wins 43% and loses 34%). This table is
+-- therefore a raw comparison. The next query adjusts for team strength.
+-- Percentages are from the home_team's perspective.
 SELECT
     CASE WHEN neutral = 0 THEN 'host nation (home soil)' ELSE 'neutral venue' END AS venue,
     COUNT(*) AS matches,
@@ -156,6 +157,37 @@ SELECT
 FROM world_cup_matches
 GROUP BY venue
 ORDER BY venue;
+
+-- name: Host-nation advantage at similar team strength
+-- Splits matches by the ELO gap going in, so hosts are compared with first-listed
+-- teams that were about as strong relative to their opponent. A positive gap means
+-- the first-listed team was rated higher. points_pct counts a draw as half a win.
+WITH rated AS (
+    SELECT m.neutral,
+           e.home_elo_pre - e.away_elo_pre AS elo_gap,
+           CASE WHEN m.home_score > m.away_score THEN 1.0
+                WHEN m.home_score = m.away_score THEN 0.5
+                ELSE 0.0 END AS points
+    FROM world_cup_matches m
+    JOIN elo_history e ON e.match_date = m.match_date
+                      AND e.home_team  = m.home_team
+                      AND e.away_team  = m.away_team
+),
+banded AS (
+    SELECT *,
+           CASE WHEN elo_gap < -100 THEN 1 WHEN elo_gap <= 100 THEN 2 ELSE 3 END AS band
+    FROM rated
+)
+SELECT CASE band WHEN 1 THEN 'weaker by 100+'
+                 WHEN 2 THEN 'within 100'
+                 ELSE 'stronger by 100+' END AS first_listed_team,
+       SUM(neutral = 0) AS host_matches,
+       ROUND(100.0 * AVG(CASE WHEN neutral = 0 THEN points END), 1) AS host_points_pct,
+       SUM(neutral = 1) AS neutral_matches,
+       ROUND(100.0 * AVG(CASE WHEN neutral = 1 THEN points END), 1) AS neutral_points_pct
+FROM banded
+GROUP BY band
+ORDER BY band;
 
 -- name: Peak ELO rating by nation (top 20)
 -- ELO ratings are computed from all international matches chronologically, then

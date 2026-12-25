@@ -10,6 +10,7 @@
     worldcup team NAME [--since YEAR] [--include-qualifiers]
     worldcup predict HOME AWAY [--neutral]
     worldcup simulate [--n 10000] [--top N]
+    worldcup score                # score the published 2026 forecast
     worldcup art [--no-html] [--no-png]   # generative "Heartbeat" data-art
 
 The `team` and `predict` commands demonstrate parameterized queries / model use:
@@ -32,6 +33,7 @@ from .fetch_data import fetch
 from .forecast import generate_forecast
 from .models import fit_poisson_dc, predict_match, simulate_2026
 from .report import generate_report
+from .scorecard import generate_scorecard
 from .validate import main as validate_main
 
 log = logging.getLogger(__name__)
@@ -198,11 +200,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     forecast_p = sub.add_parser(
-        "forecast", help="simulate the full 2026 WC and write reports/wc2026_forecast.md"
+        "forecast", help="re-run the 2026 simulation and write reports/wc2026_forecast_rerun.md"
     )
     forecast_p.add_argument(
         "--n", type=int, default=10_000, help="number of simulations (default 10000)"
     )
+
+    sub.add_parser("score", help="score the published 2026 forecast and write reports/wc2026_scorecard.md")
 
     predict_p = sub.add_parser("predict", help="predict a match outcome (Poisson-DC model)")
     predict_p.add_argument("home", help="home team name")
@@ -250,6 +254,10 @@ def main(argv: list[str] | None = None) -> None:
         with sqlite3.connect(config.readonly_dsn(), uri=True) as conn:
             path = generate_forecast(conn, n_sims=args.n)
         print(f"\nForecast written -> {path}\n")
+    elif command == "score":
+        ensure_db()
+        with sqlite3.connect(config.readonly_dsn(), uri=True) as conn:
+            print(f"\nScorecard written -> {generate_scorecard(conn)}\n")
     elif command == "predict":
         _predict_cmd(args.home, args.away, neutral=args.neutral)
     elif command == "simulate":

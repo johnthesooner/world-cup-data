@@ -10,8 +10,8 @@ from worldcup.analyze import _parse_chart_spec, parse_queries
 
 def test_parses_every_named_block_and_skips_preamble():
     blocks = parse_queries(config.QUERIES_PATH.read_text())
-    # The file currently defines 13 analyses (11 original + 2 ELO queries).
-    assert len(blocks) == 13
+    # The file currently defines 14 analyses.
+    assert len(blocks) == 14
     for b in blocks:
         assert b["title"]  # non-empty title
         # A statement appears at some line start (blocks may open with comments).

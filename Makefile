@@ -1,7 +1,7 @@
 # Standard targets — the same verbs in every repo.
 PKG ?= worldcup
 
-.PHONY: help setup install lint fmt typecheck test check run build report
+.PHONY: help setup install lint fmt typecheck test check run build report score
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -27,11 +27,14 @@ test: ## Run the test suite
 
 check: lint typecheck test ## Run all quality gates (mirrors CI)
 
-run: ## Build the SQLite DB and generate reports (full pipeline)
-	$(PKG) build && $(PKG) report
+run: ## Build the database, then the reports and the forecast scorecard
+	$(PKG) build && $(PKG) report && $(PKG) score
 
 build: ## Build the SQLite database from the pinned dataset
 	$(PKG) build
 
-report: ## Generate the Markdown/PDF/HTML reports
-	$(PKG) report
+report: ## Generate the Markdown, PDF and HTML reports
+	$(PKG) report --pdf --html
+
+score: ## Score the published 2026 forecast
+	$(PKG) score

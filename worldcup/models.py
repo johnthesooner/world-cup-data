@@ -96,7 +96,7 @@ DC_LAST_N_WC = 8         # number of most-recent World Cup editions to use
 # ELO ratings
 # ─────────────────────────────────────────────────────────────────────────
 
-def compute_elo_ratings(conn: sqlite3.Connection) -> pd.DataFrame:
+def _walk_elo(conn: sqlite3.Connection) -> tuple[pd.DataFrame, dict[str, float]]:
     """Compute ELO ratings from every international match in chronological order.
 
     ELO is seeded at ELO_INITIAL for each team's first appearance. Home-field
@@ -105,9 +105,9 @@ def compute_elo_ratings(conn: sqlite3.Connection) -> pd.DataFrame:
     30 % of matches per World Cup year (a rough knockout-round proxy; the source
     data carries no stage metadata) and ELO_K_BASE otherwise.
 
-    Returns a DataFrame of World Cup finals matches with pre/post ELO ratings
-    and an `is_upset` flag (favourite lost: expected > 0.60 but lost, or
-    expected < 0.40 but won, both from home-team perspective).
+    Returns one row per match, with pre/post ratings and an `is_upset` flag
+    (favourite lost: expected > 0.60 but lost, or expected < 0.40 but won, both
+    from home-team perspective), and each team's rating after the last match.
     """
     df = pd.read_sql_query(
         """
@@ -166,47 +166,45 @@ def compute_elo_ratings(conn: sqlite3.Connection) -> pd.DataFrame:
         new_r_h = r_h + delta_h
         new_r_a = r_a + delta_a
 
-        if row["tournament"] == "FIFA World Cup":
-            is_upset = (exp_h > 0.60 and s_h == 0.0) or (exp_h < 0.40 and s_h == 1.0)
-            rows.append({
-                "match_date": row["match_date"].date().isoformat(),
-                "home_team": h,
-                "away_team": a,
-                "home_score": int(hs),
-                "away_score": int(as_),
-                "home_elo_pre": round(r_h, 1),
-                "away_elo_pre": round(r_a, 1),
-                "home_elo_post": round(new_r_h, 1),
-                "away_elo_post": round(new_r_a, 1),
-                "exp_home": round(exp_h, 4),
-                "is_upset": int(is_upset),
-            })
+        is_upset = (exp_h > 0.60 and s_h == 0.0) or (exp_h < 0.40 and s_h == 1.0)
+        rows.append({
+            "match_date": row["match_date"].date().isoformat(),
+            "home_team": h,
+            "away_team": a,
+            "home_score": int(hs),
+            "away_score": int(as_),
+            "home_elo_pre": round(r_h, 1),
+            "away_elo_pre": round(r_a, 1),
+            "home_elo_post": round(new_r_h, 1),
+            "away_elo_post": round(new_r_a, 1),
+            "exp_home": round(exp_h, 4),
+            "is_upset": int(is_upset),
+            "tournament": row["tournament"],
+            "neutral": int(row["neutral"]),
+        })
 
         ratings[h] = new_r_h
         ratings[a] = new_r_a
 
-    log.info("  ELO     computed over %s matches; %s WC rows", f"{len(df):,}", f"{len(rows):,}")
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows), ratings
 
 
-def current_elo_table(conn: sqlite3.Connection) -> pd.DataFrame:
-    """Return each team's current ELO, sorted descending — read from elo_history."""
-    return pd.read_sql_query(
-        """
-        SELECT team, MAX(elo_post) AS peak_elo,
-               (SELECT elo_post FROM elo_history e2
-                WHERE (e2.home_team = e.team OR e2.away_team = e.team)
-                ORDER BY match_date DESC, rowid DESC LIMIT 1) AS current_elo
-        FROM (
-            SELECT home_team AS team, home_elo_post AS elo_post, match_date FROM elo_history
-            UNION ALL
-            SELECT away_team, away_elo_post, match_date FROM elo_history
-        ) e
-        GROUP BY team
-        ORDER BY peak_elo DESC
-        """,
-        conn,
+def compute_elo_ratings(conn: sqlite3.Connection) -> pd.DataFrame:
+    """World Cup finals matches with pre/post ELO; see :func:`_walk_elo`."""
+    walked, _ = _walk_elo(conn)
+    finals = (
+        walked[walked["tournament"] == "FIFA World Cup"]
+        .drop(columns=["tournament", "neutral"])
+        .reset_index(drop=True)
     )
+    log.info("  ELO     computed over %s matches; %s WC rows", f"{len(walked):,}", f"{len(finals):,}")
+    return finals
+
+
+def current_elo_ratings(conn: sqlite3.Connection) -> pd.Series:
+    """Each team's ELO after its last match of any kind in the database, highest first."""
+    _, ratings = _walk_elo(conn)
+    return pd.Series(ratings, name="elo", dtype=float).sort_values(ascending=False)
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -579,6 +577,7 @@ def build_match_model(conn: sqlite3.Connection) -> MatchModelResult:
 
     tscv = TimeSeriesSplit(n_splits=5)
     cv_briers = []
+    held_out_y, held_out_p = [], []
 
     for train_idx, test_idx in tscv.split(X):
         scaler_cv = StandardScaler()
@@ -588,6 +587,8 @@ def build_match_model(conn: sqlite3.Connection) -> MatchModelResult:
         clf_cv.fit(X_tr, y[train_idx])
         proba = clf_cv.predict_proba(X_te)[:, 1]
         cv_briers.append(brier_score_loss(y[test_idx], proba))
+        held_out_y.append(y[test_idx])
+        held_out_p.append(proba)
 
     # Final model on all data
     scaler = StandardScaler()
@@ -595,9 +596,11 @@ def build_match_model(conn: sqlite3.Connection) -> MatchModelResult:
     model = LogisticRegression(max_iter=500, random_state=42)
     model.fit(X_scaled, y)
 
-    # Calibration curve (on full data — for display; CV data used for eval)
-    proba_all = model.predict_proba(X_scaled)[:, 1]
-    prob_true, prob_pred = calibration_curve(y, proba_all, n_bins=10, strategy="quantile")
+    # Calibration curve on the held-out folds only. Scoring the final model on the
+    # matches it was fitted to would make it look better calibrated than it is.
+    prob_true, prob_pred = calibration_curve(
+        np.concatenate(held_out_y), np.concatenate(held_out_p), n_bins=8, strategy="quantile"
+    )
 
     log.info(
         "  model   logistic CV Brier: %.4f ± %.4f (5-fold temporal)",
