@@ -137,66 +137,54 @@ _ERAS = [
 ]
 
 
-def _m3_bootstrap_host_advantage(conn: sqlite3.Connection) -> Path:
-    """Bootstrap 95 % CI on host-nation home win rate vs neutral-venue home win rate.
+def host_advantage_vs_elo(conn: sqlite3.Connection, n_boot: int = 10_000) -> pd.DataFrame:
+    """Points share above what ELO expects, for hosts and for neutral-ground teams.
 
-    Returns the chart path.
+    A win counts 1 and a draw 0.5. The expectation uses only the two teams' ratings
+    before the match, with no home bonus, so whatever hosts win beyond it can't be
+    explained by the host being the stronger team. Intervals are 95% bootstraps.
     """
     df = pd.read_sql_query(
-        "SELECT neutral, home_score, away_score FROM world_cup_matches", conn
+        """
+        SELECT m.neutral, m.home_score, m.away_score, e.home_elo_pre, e.away_elo_pre
+        FROM world_cup_matches m
+        JOIN elo_history e ON e.match_date = m.match_date
+                          AND e.home_team = m.home_team AND e.away_team = m.away_team
+        """,
+        conn,
     )
-    df["home_win"] = (df["home_score"] > df["away_score"]).astype(int)
-
-    host = df[df["neutral"] == 0]["home_win"].to_numpy()
-    neutral = df[df["neutral"] == 1]["home_win"].to_numpy()
+    actual = (np.sign(df["home_score"] - df["away_score"]) + 1) / 2
+    expected = 1 / (1 + 10 ** ((df["away_elo_pre"] - df["home_elo_pre"]) / 400))
+    df["extra"] = (actual - expected) * 100
 
     rng = np.random.default_rng(42)
-    n_boot = 10_000
+    rows = []
+    for neutral, label in [(0, "Host nation"), (1, "First-listed team,\nneutral ground")]:
+        extra = df.loc[df["neutral"] == neutral, "extra"].to_numpy()
+        means = extra[rng.integers(0, len(extra), (n_boot, len(extra)))].mean(axis=1)
+        lo, hi = np.percentile(means, [2.5, 97.5])
+        rows.append({"group": label, "matches": len(extra), "extra_points_pct": extra.mean(),
+                     "low": lo, "high": hi})
+    return pd.DataFrame(rows)
 
-    host_means = np.array(
-        [rng.choice(host, len(host), replace=True).mean() for _ in range(n_boot)]
-    )
-    neut_means = np.array(
-        [rng.choice(neutral, len(neutral), replace=True).mean() for _ in range(n_boot)]
-    )
-    diff_dist = host_means - neut_means
 
-    obs_host = host.mean()
-    obs_neut = neutral.mean()
-    obs_diff = obs_host - obs_neut
-    ci_lo, ci_hi = np.percentile(diff_dist, [2.5, 97.5])
-
+def _m3_bootstrap_host_advantage(conn: sqlite3.Connection) -> Path:
+    """Chart of :func:`host_advantage_vs_elo`. Returns the chart path."""
+    res = host_advantage_vs_elo(conn).iloc[::-1]
     config.CHART_DIR.mkdir(exist_ok=True)
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
-
-    ax = axes[0]
-    ax.hist(host_means * 100, bins=40, alpha=0.7, color="#2196F3",
-            label=f"Host (n={len(host)})")
-    ax.hist(neut_means * 100, bins=40, alpha=0.7, color="#FF9800",
-            label=f"Neutral (n={len(neutral)})")
-    ax.axvline(obs_host * 100, color="#1565C0", linestyle="--", linewidth=1.5)
-    ax.axvline(obs_neut * 100, color="#E65100", linestyle="--", linewidth=1.5)
-    ax.set_xlabel("Home win % (bootstrap samples)")
-    ax.set_ylabel("Count")
-    ax.set_title("Bootstrap distributions")
-    ax.legend(fontsize=9)
-    ax.grid(True, alpha=0.3)
-
-    ax = axes[1]
-    ax.hist(diff_dist * 100, bins=40, color="#4CAF50", alpha=0.8)
-    ax.axvline(obs_diff * 100, color="black", linewidth=2,
-               label=f"Observed diff: {obs_diff*100:.1f}%")
-    ci_label = f"95% CI: [{ci_lo*100:.1f}%, {ci_hi*100:.1f}%]"
-    ax.axvline(ci_lo * 100, color="red", linestyle="--", linewidth=1.5, label=ci_label)
-    ax.axvline(ci_hi * 100, color="red", linestyle="--", linewidth=1.5)
-    ax.axvline(0, color="gray", linestyle=":", linewidth=1, label="Null (no advantage)")
-    ax.set_xlabel("Host advantage (% points, bootstrap)")
-    ax.set_ylabel("Count")
-    ax.set_title("Host-nation advantage  (10k bootstrap)")
-    ax.legend(fontsize=8)
-    ax.grid(True, alpha=0.3)
-
-    fig.suptitle("Host-nation advantage: bootstrap confidence interval", fontsize=13)
+    fig, ax = plt.subplots(figsize=(9, 3.4))
+    ax.axvline(0, color="#888", linewidth=1)
+    ax.hlines(res["group"], res["low"], res["high"], color=["#9aa3af", "#1565C0"], linewidth=4)
+    ax.scatter(res["extra_points_pct"], res["group"], color=["#9aa3af", "#1565C0"], s=90, zorder=3)
+    for row in res.itertuples():
+        ax.annotate(f"{row.extra_points_pct:+.1f} ({row.low:+.1f} to {row.high:+.1f}), {row.matches} matches",
+                    (row.extra_points_pct, row.group), xytext=(0, 12),
+                    textcoords="offset points", ha="center", fontsize=9)
+    ax.set_xlim(-10, 32)
+    ax.margins(y=0.45)
+    ax.set_xlabel("Share of points won above what team strength (ELO) predicts, percentage points")
+    ax.set_title("World Cup hosts do better than their strength predicts", loc="left", fontsize=13)
+    ax.spines[["top", "right", "left"]].set_visible(False)
     fig.tight_layout()
     path = config.CHART_DIR / "host_advantage_bootstrap.png"
     fig.savefig(path, dpi=120)
@@ -231,16 +219,23 @@ def _m3_goals_trend_ols(conn: sqlite3.Connection) -> Path:
     t_crit = stats.t.ppf(0.975, df=n - 2)
     pi_half = t_crit * np.sqrt(mse * (1 + 1 / n + (x - x_bar) ** 2 / s_xx))
 
+    # The all-years line is steep because of the high-scoring 1930s to 1950s, so
+    # fit 1962 onward as well before calling this a continuing trend.
+    recent = x >= 1962
+    late = stats.linregress(x[recent], y[recent])
+
     config.CHART_DIR.mkdir(exist_ok=True)
     fig, ax = plt.subplots(figsize=(10, 5))
     ax.scatter(x, y, color="#1565C0", zorder=5, label="Observed")
     ax.plot(x, y_hat, color="#E53935", linewidth=2,
-            label=f"OLS  (slope={slope:.4f}, R²={r_value**2:.3f}, p={p_value:.3f})")
+            label=f"All years  (slope={slope:.4f}, R²={r_value**2:.3f}, p={p_value:.5f})")
     ax.fill_between(x, y_hat - pi_half, y_hat + pi_half,
                     alpha=0.18, color="#E53935", label="95 % prediction interval")
     ax.set_xlabel("Year")
+    ax.plot(x[recent], late.intercept + late.slope * x[recent], color="#1565C0", linewidth=2,
+            linestyle="--", label=f"1962 onward  (slope={late.slope:.4f}, p={late.pvalue:.2f})")
     ax.set_ylabel("Goals per match")
-    ax.set_title("Goals per match over time — OLS with prediction interval")
+    ax.set_title("Goals per match fell before 1962 and have been roughly level since")
     ax.legend(fontsize=9)
     ax.grid(True, alpha=0.3)
     fig.tight_layout()
@@ -435,7 +430,7 @@ def run_m3_charts(conn: sqlite3.Connection) -> list[dict]:
     """Compute the four M3 analytical charts and return [{title, chart_path}]."""
     return [
         {
-            "title": "Host-nation advantage (bootstrap CI)",
+            "title": "Host-nation advantage, adjusted for team strength",
             "chart_path": _m3_bootstrap_host_advantage(conn),
         },
         {
