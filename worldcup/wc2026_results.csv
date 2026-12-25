@@ -1,0 +1,105 @@
+date,stage,home_team,away_team,home_score,away_score,shootout_winner,neutral
+2026-06-11,group,Mexico,South Africa,2,0,,0
+2026-06-11,group,South Korea,Czech Republic,2,1,,1
+2026-06-12,group,Canada,Bosnia and Herzegovina,1,1,,0
+2026-06-12,group,United States,Paraguay,4,1,,0
+2026-06-13,group,Qatar,Switzerland,1,1,,1
+2026-06-13,group,Brazil,Morocco,1,1,,1
+2026-06-13,group,Haiti,Scotland,0,1,,1
+2026-06-13,group,Australia,Turkey,2,0,,1
+2026-06-14,group,Germany,Curaçao,7,1,,1
+2026-06-14,group,Ivory Coast,Ecuador,1,0,,1
+2026-06-14,group,Netherlands,Japan,2,2,,1
+2026-06-14,group,Sweden,Tunisia,5,1,,1
+2026-06-15,group,Belgium,Egypt,1,1,,1
+2026-06-15,group,Iran,New Zealand,2,2,,1
+2026-06-15,group,Spain,Cape Verde,0,0,,1
+2026-06-15,group,Saudi Arabia,Uruguay,1,1,,1
+2026-06-16,group,France,Senegal,3,1,,1
+2026-06-16,group,Iraq,Norway,1,4,,1
+2026-06-16,group,Argentina,Algeria,3,0,,1
+2026-06-16,group,Austria,Jordan,3,1,,1
+2026-06-17,group,Portugal,DR Congo,1,1,,1
+2026-06-17,group,Uzbekistan,Colombia,1,3,,1
+2026-06-17,group,England,Croatia,4,2,,1
+2026-06-17,group,Ghana,Panama,1,0,,1
+2026-06-18,group,Czech Republic,South Africa,1,1,,1
+2026-06-18,group,Mexico,South Korea,1,0,,0
+2026-06-18,group,Switzerland,Bosnia and Herzegovina,4,1,,1
+2026-06-18,group,Canada,Qatar,6,0,,0
+2026-06-19,group,Scotland,Morocco,0,1,,1
+2026-06-19,group,Brazil,Haiti,3,0,,1
+2026-06-19,group,United States,Australia,2,0,,0
+2026-06-19,group,Turkey,Paraguay,0,1,,1
+2026-06-20,group,Germany,Ivory Coast,2,1,,1
+2026-06-20,group,Ecuador,Curaçao,0,0,,1
+2026-06-20,group,Netherlands,Sweden,5,1,,1
+2026-06-20,group,Tunisia,Japan,0,4,,1
+2026-06-21,group,Belgium,Iran,0,0,,1
+2026-06-21,group,New Zealand,Egypt,1,3,,1
+2026-06-21,group,Spain,Saudi Arabia,4,0,,1
+2026-06-21,group,Uruguay,Cape Verde,2,2,,1
+2026-06-22,group,France,Iraq,3,0,,1
+2026-06-22,group,Norway,Senegal,3,2,,1
+2026-06-22,group,Argentina,Austria,2,0,,1
+2026-06-22,group,Jordan,Algeria,1,2,,1
+2026-06-23,group,Portugal,Uzbekistan,5,0,,1
+2026-06-23,group,Colombia,DR Congo,1,0,,1
+2026-06-23,group,England,Ghana,0,0,,1
+2026-06-23,group,Panama,Croatia,0,1,,1
+2026-06-24,group,Mexico,Czech Republic,3,0,,0
+2026-06-24,group,South Africa,South Korea,1,0,,1
+2026-06-24,group,Canada,Switzerland,1,2,,0
+2026-06-24,group,Bosnia and Herzegovina,Qatar,3,1,,1
+2026-06-24,group,Scotland,Brazil,0,3,,1
+2026-06-24,group,Morocco,Haiti,4,2,,1
+2026-06-25,group,United States,Turkey,2,3,,0
+2026-06-25,group,Paraguay,Australia,0,0,,1
+2026-06-25,group,Curaçao,Ivory Coast,0,2,,1
+2026-06-25,group,Ecuador,Germany,2,1,,1
+2026-06-25,group,Japan,Sweden,1,1,,1
+2026-06-25,group,Tunisia,Netherlands,1,3,,1
+2026-06-26,group,Egypt,Iran,1,1,,1
+2026-06-26,group,New Zealand,Belgium,1,5,,1
+2026-06-26,group,Cape Verde,Saudi Arabia,0,0,,1
+2026-06-26,group,Uruguay,Spain,0,1,,1
+2026-06-26,group,Norway,France,1,4,,1
+2026-06-26,group,Senegal,Iraq,5,0,,1
+2026-06-27,group,Algeria,Austria,3,3,,1
+2026-06-27,group,Jordan,Argentina,1,3,,1
+2026-06-27,group,Colombia,Portugal,0,0,,1
+2026-06-27,group,DR Congo,Uzbekistan,3,1,,1
+2026-06-27,group,Panama,England,0,2,,1
+2026-06-27,group,Croatia,Ghana,2,1,,1
+2026-06-28,r32,South Africa,Canada,0,1,,1
+2026-06-29,r32,Brazil,Japan,2,1,,1
+2026-06-29,r32,Germany,Paraguay,1,1,Paraguay,1
+2026-06-29,r32,Netherlands,Morocco,1,1,Morocco,1
+2026-06-30,r32,Ivory Coast,Norway,1,2,,1
+2026-06-30,r32,France,Sweden,3,0,,1
+2026-06-30,r32,Mexico,Ecuador,2,0,,0
+2026-07-01,r32,England,DR Congo,2,1,,1
+2026-07-01,r32,Belgium,Senegal,3,2,,1
+2026-07-01,r32,United States,Bosnia and Herzegovina,2,0,,0
+2026-07-02,r32,Spain,Austria,3,0,,1
+2026-07-02,r32,Portugal,Croatia,2,1,,1
+2026-07-02,r32,Switzerland,Algeria,2,0,,1
+2026-07-03,r32,Australia,Egypt,1,1,Egypt,1
+2026-07-03,r32,Argentina,Cape Verde,3,2,,1
+2026-07-03,r32,Colombia,Ghana,1,0,,1
+2026-07-04,r16,Canada,Morocco,0,3,,1
+2026-07-04,r16,Paraguay,France,0,1,,1
+2026-07-05,r16,Brazil,Norway,1,2,,1
+2026-07-05,r16,Mexico,England,2,3,,0
+2026-07-06,r16,Portugal,Spain,0,1,,1
+2026-07-06,r16,United States,Belgium,1,4,,0
+2026-07-07,r16,Argentina,Egypt,3,2,,1
+2026-07-07,r16,Switzerland,Colombia,0,0,Switzerland,1
+2026-07-09,qf,France,Morocco,2,0,,1
+2026-07-10,qf,Spain,Belgium,2,1,,1
+2026-07-11,qf,Norway,England,1,2,,1
+2026-07-11,qf,Argentina,Switzerland,3,1,,1
+2026-07-14,sf,France,Spain,0,2,,1
+2026-07-15,sf,England,Argentina,1,2,,1
+2026-07-18,third_place,France,England,4,6,,1
+2026-07-19,final,Spain,Argentina,1,0,,1
