@@ -9,12 +9,15 @@ jobs:
   check:
     name: lint + typecheck + test
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: pip
 
       - name: Install (project + dev tools)
@@ -29,3 +32,26 @@ jobs:
       - name: Test
         # Tests are fully offline (no dataset download), so CI needs no network.
         run: pytest -q
+
+  real-data:
+    name: rebuild from the pinned dataset
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install the exact versions the reports were built with
+        run: pip install -r requirements.txt && pip install -e .
+
+      - name: Build and check the database
+        run: worldcup build
+
+      - name: Rebuild the report and the scorecard
+        run: worldcup report && worldcup score
+
+      - name: Committed numbers must match the rebuild
+        run: git diff --exit-code -- reports/report.md reports/wc2026_scorecard.md reports/wc2026_forecast.md
