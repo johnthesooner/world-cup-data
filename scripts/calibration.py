@@ -1,9 +1,7 @@
 """Generate a reliability diagram for the logistic match predictor.
 
-Out-of-sample skill is measured by 5-fold temporal CV (TimeSeriesSplit) in
-``build_match_model``; this script renders the in-sample calibration curve
-(predicted probability vs. observed frequency) and prints the headline numbers
-for the README. Run from the repo root:
+Skill and calibration both come from the held-out folds of a 5-fold temporal CV
+(TimeSeriesSplit) in ``build_match_model``. Run from the repo root:
 
     python scripts/calibration.py
 """
@@ -39,8 +37,8 @@ def main() -> None:
 
     fig, ax = plt.subplots(figsize=(6, 6))
     ax.plot([0, 1], [0, 1], "--", color="#888", label="perfectly calibrated")
-    ax.plot(prob_pred, prob_true, "o-", color="#E53935", label="match predictor")
-    ax.set_xlabel("Predicted P(home/first-team win)")
+    ax.plot(prob_pred, prob_true, "o-", color="#E53935", label="match predictor (held-out matches)")
+    ax.set_xlabel("Predicted P(first-listed team wins)")
     ax.set_ylabel("Observed frequency")
     ax.set_title(
         "Reliability diagram — logistic match predictor\n"
