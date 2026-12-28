@@ -1,0 +1,3 @@
+# Count SQL in the GitHub language bar, and leave out saved reports.
+*.sql linguist-detectable
+reports/*.html linguist-generated
