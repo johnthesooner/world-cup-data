@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from worldcup import config
 from worldcup import scorecard as sc
 from worldcup.forecast import PUBLISHED, generate_forecast
 from worldcup.models import current_elo_ratings
@@ -95,3 +96,12 @@ def test_current_elo_is_the_last_rating_not_the_peak(dc_db):
 def test_forecast_refuses_to_overwrite_the_published_file(dc_db):
     with pytest.raises(ValueError, match="must not be overwritten"):
         generate_forecast(dc_db, n_sims=1, out_path=PUBLISHED)
+
+
+def test_link_preview_image_exists_at_the_stated_size():
+    page = (config.ROOT / "index.html").read_text(encoding="utf-8")
+    assert "https://johnthesooner.github.io/world-cup-data/charts/wc2026_share.png" in page
+    png = (config.CHART_DIR / "wc2026_share.png").read_bytes()
+    width, height = (int.from_bytes(png[i : i + 4], "big") for i in (16, 20))
+    assert f'og:image:width" content="{width}"' in page
+    assert f'og:image:height" content="{height}"' in page
