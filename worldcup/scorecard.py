@@ -215,11 +215,18 @@ def score_group_matches(conn: sqlite3.Connection, results: pd.DataFrame) -> tupl
 
 # ── Report ────────────────────────────────────────────────────────────────────
 
-def _chart(forecast: pd.DataFrame, reached: dict[str, set[str]]) -> Path:
+def _chart(
+    forecast: pd.DataFrame,
+    reached: dict[str, set[str]],
+    name: str = "wc2026_scorecard.png",
+    teams: int = 16,
+    figsize: tuple[float, float] = (9, 6),
+    dpi: int = 130,
+) -> Path:
     """Title chances as published, with the four semi-finalists picked out."""
-    top = forecast.nlargest(16, "champion_pct").iloc[::-1]
+    top = forecast.nlargest(teams, "champion_pct").iloc[::-1]
     semis = top["team"].isin(reached["sf"])
-    fig, ax = plt.subplots(figsize=(9, 6))
+    fig, ax = plt.subplots(figsize=figsize)
     ax.barh(top["team"], top["champion_pct"] * 100, color=np.where(semis, "#1a6b3c", "#c9ced6"))
     for i, row in enumerate(top.itertuples()):
         note = ""
@@ -235,8 +242,8 @@ def _chart(forecast: pd.DataFrame, reached: dict[str, set[str]]) -> Path:
     ax.set_title("The forecast's top three all missed the semi-finals", loc="left", fontsize=13)
     ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
-    path = config.CHART_DIR / "wc2026_scorecard.png"
-    fig.savefig(path, dpi=130)
+    path = config.CHART_DIR / name
+    fig.savefig(path, dpi=dpi)
     plt.close(fig)
     return path
 
@@ -254,6 +261,8 @@ def generate_scorecard(conn: sqlite3.Connection, out_path: Path | None = None) -
     stages = score_stages(forecast, reached)
     matches, gaps = score_group_matches(conn, results)
     _chart(forecast, reached)
+    # The website's link preview: 1200 x 630 pixels, and few enough teams to read when small.
+    _chart(forecast, reached, name="wc2026_share.png", teams=9, figsize=(8, 4.2), dpi=150)
 
     elo = current_elo_ratings(conn)
     ranks = forecast[["team", "champion_pct"]].copy()
