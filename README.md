@@ -60,5 +60,7 @@ worldcup score
 The [details page](docs/DETAILS.md) covers the other commands, a match predictor, the data rules, and what I would do
 differently.
 
+Claude, an AI model, helped write much of the code and text. The forecast comes from a statistical goal model, not from AI.
+
 Match data is from [martj42/international_results](https://github.com/martj42/international_results) (CC0). The code is
 under the MIT license.
